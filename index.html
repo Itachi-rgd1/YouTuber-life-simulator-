@@ -399,8 +399,176 @@
       });
 
       document.getElementById('btn-device').addEventListener('click', () => openDeviceModal(state.isInsideHome));
-      document.getElementById('btn-interact').addEventListener('click', () => { if (state.activeInteract) state.activeInteract(); });
-            renderer.setSize(window.innerWidth, window.innerHeight);
+      document.getElementById('btn-interact').addEventListener('click', () => { if (state.activeInteract) state.activeInteract(); })
+            window.openDeviceModal = (isPC) => {
+        if (isPC) document.getElementById('windows-pc').style.display = 'flex';
+        else {
+          document.getElementById('phone-subs-display').innerText = state.subs.toLocaleString() + " Subs";
+          document.getElementById('creator-phone').style.display = 'flex';
+        }
+      };
+      window.closePC = () => { document.getElementById('windows-pc').style.display = 'none'; closeWinApp(); };
+      window.closePhone = () => { document.getElementById('creator-phone').style.display = 'none'; };
+      window.closeWinApp = () => { document.getElementById('win-app-window').style.display = 'none'; };
+
+      window.openWinApp = (app) => {
+        const win = document.getElementById('win-app-window');
+        const title = document.getElementById('win-app-title');
+        const body = document.getElementById('win-app-body');
+        win.style.display = 'flex';
+        if (app === 'yt') {
+          title.innerText = "📺 YouTube Studio";
+          body.innerHTML = `<p><b>Subs:</b> ${state.subs.toLocaleString()} | <b>₹</b>${state.money.toLocaleString()}</p><p style="color:#38bdf8;margin:8px 0;">Ready Footage: ${rawFootage}</p><button class="modal-btn" onclick="publishVideo()">🚀 Upload Video (+2,500 Subs)</button>`;
+        } else if (app === 'edit') {
+          title.innerText = "🎬 Video Editor Pro";
+          body.innerHTML = `<p>Raw footage ko cut aur render karein.</p><button class="modal-btn" onclick="renderVideo()">✂️ Render Video (+1 Footage)</button>`;
+        } else if (app === 'obs') {
+          title.innerText = "🔴 OBS Live Stream";
+          body.innerHTML = `<p>Subscribers ke saath Live aayein!</p><button class="modal-btn" style="background:#ef4444;color:#fff;" onclick="goLive()">🔴 Go Live (+1,200 Subs)</button>`;
+        } else if (app === 'shop') {
+          title.innerText = "🌐 Tech Store";
+          body.innerHTML = `<button class="modal-btn" onclick="buyUpgrade(3000, 5000, 'RGB PC')">🖥️ RGB PC (₹3,000)</button><button class="modal-btn" onclick="buyUpgrade(6000, 12000, '4K Cam')">📷 4K Cam (₹6,000)</button>`;
+        } else if (app === 'bank') {
+          title.innerText = "🏦 Bank & 100K Goal";
+          body.innerHTML = `<p><b>Balance:</b> ₹${state.money.toLocaleString()}</p><p style="margin-top:8px;"><b>100K Goal:</b> ${state.subs >= 100000 ? '✅ Unlocked!' : (100000 - state.subs).toLocaleString() + ' Subs baaki hain'}</p>`;
+        }
+      };
+
+      window.renderVideo = () => { rawFootage++; showToast("✂️ Video Exported!"); openWinApp('yt'); };
+      window.publishVideo = () => {
+        if (rawFootage <= 0) return showToast("⚠️ Pehle video render karein!");
+        rawFootage--; state.subs += 2500; state.money += 1500; updateHUD();
+        showToast("🎉 Viral Video! +2,500 Subs & +₹1,500!"); openWinApp('yt');
+      };
+      window.goLive = () => { state.subs += 1200; state.money += 800; updateHUD(); showToast("🔴 Live Superchat! +1,200 Subs!"); openWinApp('obs'); };
+      window.buyUpgrade = (cost, subBoost, name) => {
+        if (state.money >= cost) { state.money -= cost; state.subs += subBoost; updateHUD(); showToast(`✅ ${name} kharida!`); openWinApp('shop'); }
+        else showToast("❌ Balance kam hai!");
+      };
+
+      window.phoneAction = (type) => {
+        const out = document.getElementById('phone-output');
+        if (type === 'vlog') { rawFootage++; state.subs += 300; updateHUD(); out.innerHTML = "🤳 <b>Vlog Recorded!</b> +300 Subs & +1 Raw Footage!"; }
+        else if (type === 'map') out.innerHTML = "🗺️ <b>City GPS:</b><br>• Blue: Home Studio<br>• Green: Cafe (Riya)<br>• Yellow: Mom & Dad (100K)<br>• Purple: Tech Shop";
+        else if (type === 'riya') out.innerHTML = "💖 <b>Riya:</b> 'Main Central Cafe mein hun, jaldi aao!'";
+        else if (type === 'anuj') out.innerHTML = "🤝 <b>Anuj:</b> 'Bhai 100K subs hit kar, phir Mom-Dad se milne chalenge!'";
+        else if (type === 'taxi') { car.position.set(player.position.x + 4, 0, player.position.z); out.innerHTML = "🏎️ <b>Car Delivered!</b> Aapki car paas aa gayi!"; }
+        else if (type === 'mom') out.innerHTML = state.subs >= 100000 ? "🏡 <b>Mom & Dad:</b> '100K Mubarak ho beta!'" : `🔒 Abhi ${state.subs.toLocaleString()} / 100,000 Subs hain.`;
+      };
+
+      function speakLine(txt) {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(txt.replace(/<[^>]*>/g, ''));
+          u.lang = 'hi-IN';
+          window.speechSynthesis.speak(u);
+        }
+      }
+
+      const storySlides = [
+        { speaker: dadNPC, tag: "👨 DAD", text: `"Beta, jab tak YouTube par <b>100,000 Subscribers</b> nahi ho jaate, tab tak mere ghar wapas mat aana!"` },
+        { speaker: anujNPC, tag: "🤝 ANUJ (DOST)", text: `"Tension mat le bhai! Andar tera Windows PC ready hai aur bahar Sports Car aur Phone bhi. Chalo shuru karte hain!"` }
+      ];
+      let slideIndex = 0;
+      let activeSpeaker = dadNPC;
+      speakLine(storySlides[0].text);
+
+      window.nextStory = () => {
+        slideIndex++;
+        if (slideIndex < storySlides.length) {
+          activeSpeaker = storySlides[slideIndex].speaker;
+          document.getElementById('story-speaker').innerText = storySlides[slideIndex].tag;
+          document.getElementById('story-dialogue').innerHTML = storySlides[slideIndex].text;
+          speakLine(storySlides[slideIndex].text);
+        } else {
+          state.inCutscene = false;
+          activeSpeaker = null;
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          document.getElementById('story-overlay').style.display = 'none';
+          showToast("🎮 Mission: 100K Subscribers hit karke Mom-Dad se milein!");
+        }
+      };
+
+      function updateHUD() {
+        document.getElementById('hud-subs').innerText = state.subs.toLocaleString();
+        document.getElementById('hud-money').innerText = state.money.toLocaleString();
+      }
+
+      let toastTimer;
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg; t.style.opacity = 1;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 3000);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+
+        if (state.inCutscene && activeSpeaker) {
+          const t = Date.now() * 0.025;
+          activeSpeaker.userData.mouth.scale.y = 1 + Math.abs(Math.sin(t)) * 3;
+          activeSpeaker.userData.armR.rotation.x = Math.sin(t * 0.4) * 0.4;
+          camera.position.lerp(new THREE.Vector3(activeSpeaker.position.x, 2.3, activeSpeaker.position.z + 3.2), 0.1);
+          camera.lookAt(activeSpeaker.position.x, 1.9, activeSpeaker.position.z);
+          renderer.render(scene, camera);
+          return;
+        }
+
+        if (!state.inCar) {
+          if (Math.abs(joyX) > 0.05 || Math.abs(joyY) > 0.05) {
+            player.position.x += joyX * 0.22; player.position.z += joyY * 0.22;
+            player.rotation.y = Math.atan2(joyX, joyY);
+          }
+          const wasHome = state.isInsideHome;
+          state.isInsideHome = Math.hypot(player.position.x - (-25), player.position.z - 25) < 14;
+          if (wasHome !== state.isInsideHome) {
+            document.getElementById('btn-device').innerText = state.isInsideHome ? "🖥️ Open PC" : "📱 Open Phone";
+            document.getElementById('location-badge').innerText = state.isInsideHome ? "🏠 HOME STUDIO" : "🌆 OPEN WORLD CITY";
+          }
+          const interactBtn = document.getElementById('btn-interact');
+          let foundAction = null;
+          if (player.position.distanceTo(car.position) < 4.5) {
+            interactBtn.style.display = 'flex'; interactBtn.innerText = "🏎️ Drive Car"; foundAction = enterCar;
+          } else {
+            for (let item of interactables) {
+              if (Math.hypot(player.position.x - item.x, player.position.z - item.z) < item.radius) {
+                interactBtn.style.display = 'flex'; interactBtn.innerText = item.label; foundAction = item.action; break;
+              }
+            }
+          }
+          if (!foundAction) interactBtn.style.display = 'none';
+          state.activeInteract = foundAction;
+
+          if (state.camMode === 0) {
+            camera.position.lerp(new THREE.Vector3(player.position.x, player.position.y + 8, player.position.z + 12), 0.12);
+            camera.lookAt(player.position.x, player.position.y + 1.5, player.position.z);
+          } else {
+            camera.position.set(player.position.x, player.position.y + 2.2, player.position.z);
+            camera.lookAt(player.position.x + Math.sin(player.rotation.y) * 10, player.position.y + 2.0, player.position.z + Math.cos(player.rotation.y) * 10);
+          }
+        } else {
+          if (driveInput.gas) carPhysics.speed += carPhysics.accel;
+          if (driveInput.brake) carPhysics.speed -= carPhysics.accel * 1.2;
+          carPhysics.speed *= carPhysics.friction;
+          carPhysics.speed = Math.max(-0.35, Math.min(carPhysics.maxSpeed, carPhysics.speed));
+          if (Math.abs(carPhysics.speed) > 0.02) {
+            const dir = carPhysics.speed > 0 ? 1 : -1;
+            if (driveInput.left) car.rotation.y += 0.04 * dir;
+            if (driveInput.right) car.rotation.y -= 0.04 * dir;
+          }
+          car.position.x += Math.sin(car.rotation.y) * carPhysics.speed;
+          car.position.z += Math.cos(car.rotation.y) * carPhysics.speed;
+          const camOffset = new THREE.Vector3(0, 6.5, -13).applyAxisAngle(new THREE.Vector3(0, 1, 0), car.rotation.y);
+          camera.position.lerp(car.position.clone().add(camOffset), 0.12);
+          camera.lookAt(car.position.x, car.position.y + 1.5, car.position.z);
+        }
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
       });
       animate();
     }
