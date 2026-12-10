@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>YouTuber Life 3D: Pro Edition</title>
+  <script>
+    document.write('<scr' + 'ipt src="https://cdn.' + 'jsdelivr.net/npm/three@0.128.0/build/three.min.js"></scr' + 'ipt>');
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #090d16; color: #fff; }
+    #gameCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; touch-action: none; }
+    #hud { position: fixed; top: 10px; left: 10px; right: 112px; z-index: 10; display: flex; flex-direction: column; gap: 5px; pointer-events: none; }
+    .stats-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .pill { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.18); padding: 5px 10px; border-radius: 16px; font-size: 12px; font-weight: 700; }
+    .goal-bar { background: linear-gradient(90deg, rgba(220,38,38,0.95), rgba(153,27,27,0.92)); padding: 7px 12px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+    .loc-bar { background: rgba(16, 185, 129, 0.92); padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; width: fit-content; }
+    #topRightBtns { position: fixed; top: 10px; right: 10px; z-index: 12; display: flex; flex-direction: column; gap: 6px; }
+    .mini-btn { background: rgba(30, 41, 59, 0.95); color: #fff; border: 1px solid rgba(255,255,255,0.22); padding: 7px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+    #controls { position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 10; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+    #joystickZone { width: 115px; height: 115px; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; position: relative; pointer-events: auto; touch-action: none; }
+    #joystickKnob { width: 46px; height: 46px; background: radial-gradient(circle, #fff, #94a3b8); border-radius: 50%; position: absolute; top: 32px; left: 32px; }
+    .action-cluster { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
+    .action-row { display: flex; gap: 7px; }
+    .act-btn { padding: 10px 12px; border: none; border-radius: 10px; font-size: 12px; font-weight: 800; color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.55); }
+    .btn-red { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+    .btn-blue { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+    .btn-green { background: linear-gradient(135deg, #10b981, #047857); }
+    .btn-amber { background: linear-gradient(135deg, #f59e0b, #b45309); }
+    #interactBtn { display: none; }
+    #cutsceneBox { position: fixed; inset: 0; z-index: 50; background: linear-gradient(to top, rgba(0,0,0,0.96) 28%, rgba(0,0,0,0.15) 60%, rgba(0,0,0,0.85) 100%); display: none; flex-direction: column; justify-content: space-between; padding: 20px; }
+    .letterbox-top { text-align: center; font-size: 12px; letter-spacing: 2px; color: #f59e0b; font-weight: 800; }
+    .dialogue-card { background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(255,255,255,0.25); border-radius: 16px; padding: 16px; max-width: 560px; margin: 0 auto; width: 100%; }
+    .speaker-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .speaker-name { font-size: 15px; font-weight: 800; color: #38bdf8; }
+    .mood-badge { font-size: 11px; background: #334155; padding: 3px 8px; border-radius: 10px; color: #fbbf24; }
+    .dialogue-text { font-size: 14px; line-height: 1.5; color: #f1f5f9; min-height: 44px; }
+    .dialogue-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+    #pcModal { position: fixed; inset: 0; z-index: 40; background: linear-gradient(135deg, #090d16, #1e1b4b, #0f172a); display: none; flex-direction: column; justify-content: space-between; }
+    .os-topbar { background: rgba(0,0,0,0.75); padding: 6px 14px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.12); }
+    .desktop-area { flex: 1; padding: 10px; display: flex; flex-direction: column; overflow-y: auto; }
+    .desktop-icons { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .d-icon { background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 8px 4px; text-align: center; font-size: 11px; font-weight: 700; }
+    .d-icon span { display: block; font-size: 22px; margin-bottom: 2px; }
+    .app-window { background: #0b1120; border: 1px solid #334155; border-radius: 12px; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .win-bar { background: #1e293b; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 800; border-bottom: 1px solid #334155; }
+    .win-body { padding: 12px; overflow-y: auto; flex: 1; font-size: 12px; }
+    .taskbar { background: #0f172a; border-top: 1px solid #334155; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; }
+    .card-item { background: #1e293b; border: 1px solid rgba(255,255,255,0.08); padding: 10px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .comment-card { background: #172033; border-left: 3px solid #ef4444; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; }
+    .chat-box { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 8px; height: 100px; overflow-y: auto; font-size: 12px; margin: 8px 0; }
+    .modal-overlay { position: fixed; inset: 0; z-index: 45; background: rgba(5, 8, 18, 0.95); display: none; flex-direction: column; padding: 14px; }
+    #toast { position: fixed; top: 125px; left: 50%; transform: translateX(-50%); z-index: 60; background: #10b981; color: #fff; padding: 7px 16px; border-radius: 18px; font-weight: 700; font-size: 12px; display: none; }
+  </style>
+</head>
+
+  <body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="toast">Saved!</div>
+  <div id="hud">
+    <div class="stats-row">
+      <div class="pill">💰 ₹<span id="uiMoney">1500</span></div>
+      <div class="pill">🔴 <span id="uiSubs">10</span> Subs</div>
+      <div class="pill">⚡ <span id="uiEnergy">100</span>%</div>
+      <div class="pill">🍔 <span id="uiHunger">100</span>%</div>
+      <div class="pill">📅 Day <span id="uiDay">1</span></div>
+    </div>
+    <div class="goal-bar" id="uiGoal">🎯 Goal: Tripod Camera ke paas jaake Record dabao!</div>
+    <div class="loc-bar" id="uiLoc">📍 Home Studio (Swipe screen to look)</div>
+  </div>
+  <div id="topRightBtns">
+    <button class="mini-btn" id="camBtn" onclick="toggleCameraView()">🎥 3rd Person</button>
+    <button class="mini-btn" onclick="openRelations()">❤️ Relations</button>
+    <button class="mini-btn" onclick="replayCutscene()">🎬 Intro</button>
+  </div>
+  <div id="controls">
+    <div id="joystickZone"><div id="joystickKnob"></div></div>
+    <div class="action-cluster">
+      <button class="act-btn btn-amber" id="interactBtn" onclick="triggerContextAction()">✋ Talk</button>
+      <div class="action-row">
+        <button class="act-btn btn-red" onclick="startRecording()">🎥 Record</button>
+        <button class="act-btn btn-blue" onclick="openPC()">💻 Open PC</button>
+      </div>
+      <div class="action-row">
+        <button class="act-btn btn-green" onclick="sleepAndEat()">🛌 Sleep/Eat (₹150)</button>
+        <button class="act-btn" style="background:#475569;" id="driveBtn" onclick="toggleDriveVehicle()">🛵 Ride</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cutsceneBox">
+    <div class="letterbox-top" id="cutsceneChapter">CHAPTER 1: THE STRUGGLE</div>
+    <div class="dialogue-card">
+      <div class="speaker-row">
+        <div class="speaker-name" id="speakerName">Dad</div>
+        <div class="mood-badge" id="speakerMood">😠 Strict</div>
+      </div>
+      <div class="dialogue-text" id="dialogueText">...</div>
+      <div class="dialogue-footer">
+        <span style="font-size:11px;color:#38bdf8;">🔊 Voice Acting ON</span>
+        <button class="act-btn btn-blue" onclick="nextDialogueLine()">Aage Badho ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pcModal">
+    <div class="os-topbar"><span> CreatorOS Pro 14</span><span>📶 5G Fiber | 🔋 100%</span></div>
+    <div class="desktop-area">
+      <div class="desktop-icons">
+        <div class="d-icon" onclick="openAppWin('studio')"><span>📊</span>YT Studio</div>
+        <div class="d-icon" onclick="openAppWin('comments')"><span>💬</span>Comments</div>
+        <div class="d-icon" onclick="openAppWin('editor')"><span>🎬</span>Editor Pro</div>
+        <div class="d-icon" onclick="openAppWin('live')"><span>🔴</span>OBS Live</div>
+        <div class="d-icon" onclick="openAppWin('shop')"><span>⚡</span>Power Shop</div>
+        <div class="d-icon" onclick="openAppWin('bank')"><span>🏦</span>Bank & Bills</div>
+      </div>
+      <div class="app-window" id="appWindow">
+        <div class="win-bar">
+          <span id="winTitle">📊 YouTube Studio</span>
+          <span style="font-size:11px;color:#94a3b8;">CreatorOS</span>
+        </div>
+        <div class="win-body" id="winBody"></div>
+      </div>
+    </div>
+    <div class="taskbar">
+      <span style="font-weight:800;font-size:12px;">⊞ Start | CreatorOS</span>
+      <button class="act-btn btn-red" style="padding:6px 12px;" onclick="closeModals()">⏻ Shut Down</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="relModal">
+    <div class="win-bar" style="border-radius:10px;margin-bottom:10px;">
+      <span>❤️ Family, Friends & Rivals</span>
+      <button class="act-btn btn-red" style="padding:5px 10px;" onclick="closeModals()">✖ Close</button>
+    </div>
+    <div class="win-body" id="relContent" style="background:#0f172a;border-radius:12px;"></div>
+  </div>
+
+<script>
+  let state = {
+    money: 1500, subs: 10, views: 40, energy: 100, hunger: 100, day: 1,
+    rawVideos: [], uploadedVideos: [], comments: [
+      { user: "TechFan_Raj", text: "Bhai pehla video kab aayega? Excited!", replied: false },
+      { user: "Kedar_Official", text: "Haha chhote kamre se YouTuber banega? 😂", replied: false }
+    ],
+    cameraLvl: 1, pcLvl: 1, powerLvl: 1,
+    vehicle: 'none', inVehicle: false, chapter: 1, billDue: 500, billPaid: false,
+    relations: { dad: 30, mom: 75, anuj: 65, riya: 20, kedar: 5, vikram: 40 }, trending: 'Tech Gadgets', firstPerson: false
+  };
+
+  function makeTex(type) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d');
+    if (type === 'wood') {
+      x.fillStyle = '#854d27'; x.fillRect(0,0,256,256);
+      x.fillStyle = '#5c3317'; for(let i=0;i<256;i+=32) x.fillRect(0,i,256,3);
+    } else if (type === 'road') {
+      x.fillStyle = '#18181b'; x.fillRect(0,0,256,256);
+      x.fillStyle = '#facc15'; x.fillRect(0,6,256,6); x.fillRect(0,244,256,6);
+      x.fillStyle = '#f8fafc'; x.fillRect(10,122,90,10); x.fillRect(156,122,90,10);
+    } else if (type === 'grass') {
+      x.fillStyle = '#15803d'; x.fillRect(0,0,256,256);
+      x.fillStyle = '#166534'; for(let i=0;i<40;i++) x.fillRect((i*37)%250,(i*53)%250,6,6);
+    } else if (type === 'brick') {
+      x.fillStyle = '#334155'; x.fillRect(0,0,256,256);
+      x.strokeStyle = '#1e293b'; x.lineWidth = 3;
+      for(let y=0;y<256;y+=32){ x.beginPath(); x.moveTo(0,y); x.lineTo(256,y); x.stroke(); }
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+
+  const canvas = document.getElementById('gameCanvas');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x60a5fa);
+  scene.fog = new THREE.Fog(0x60a5fa, 55, 180);
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 240);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.95));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.9); dirLight.position.set(25, 45, 25); scene.add(dirLight);
+
+  const grassTex = makeTex('grass'); grassTex.repeat.set(30, 30);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshStandardMaterial({ map: grassTex }));
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+  const colliders = [];
+  function addBox(w, h, d, x, y, z, col, tex, solid) {
+    const mat = tex ? new THREE.MeshStandardMaterial({ map: tex }) : new THREE.MeshStandardMaterial({ color: col });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); scene.add(m);
+    if (solid) colliders.push({ minX: x - w/2 - 0.6, maxX: x + w/2 + 0.6, minZ: z - d/2 - 0.6, maxZ: z + d/2 + 0.6 });
+    return m;
+  }
+
+    // PLAYER HOME STUDIO (WINDOWS, PORCH, AUTO-HIDE ROOF)
+  const woodTex = makeTex('wood'); woodTex.repeat.set(4, 4);
+  const brickTex = makeTex('brick'); brickTex.repeat.set(4, 2);
+  addBox(16, 0.2, 16, 0, 0.05, 0, null, woodTex, false);
+  const homeRoof = new THREE.Group();
+  const rBase = addBox(16.8, 0.4, 16.8, 0, 4.6, 0, 0x1e293b, null, false);
+  const rTop = addBox(12, 1.4, 12, 0, 5.4, 0, 0x0f172a, null, false);
+  homeRoof.add(rBase, rTop); scene.add(homeRoof);
+
+  addBox(16, 4.4, 0.5, 0, 2.2, -8, null, brickTex, true);
+  addBox(0.5, 4.4, 16, -8, 2.2, 0, null, brickTex, true);
+  addBox(0.5, 4.4, 16, 8, 2.2, 0, null, brickTex, true);
+  addBox(5.8, 4.4, 0.5, -5.1, 2.2, 8, null, brickTex, true);
+  addBox(5.8, 4.4, 0.5, 5.1, 2.2, 8, null, brickTex, true);
+  addBox(4.4, 1.0, 0.5, 0, 3.9, 8, 0x1e293b, null, false);
+  // Windows & Studio Lights
+  addBox(2.4, 1.5, 0.6, -5.2, 2.4, 8, 0x38bdf8, null, false);
+  addBox(2.4, 1.5, 0.6, 5.2, 2.4, 8, 0x38bdf8, null, false);
+  addBox(10, 0.15, 0.15, 0, 3.8, -7.6, 0xec4899, null, false);
+
+  // STUDIO FURNITURE (BED, GAMING DESK, CHAIR, TRIPOD + RING LIGHT)
+  addBox(3.2, 0.9, 5, -5.5, 0.5, -4.5, 0xdc2626, null, true);
+  addBox(4.2, 1.2, 1.8, 2.2, 0.6, -6.2, 0x020617, null, true);
+  addBox(2.2, 1.2, 0.15, 2.2, 1.85, -6.5, 0x38bdf8, null, false);
+  addBox(1.1, 1.3, 1.1, 2.2, 0.65, -4.6, 0xef4444, null, false);
+  const tripod = addBox(0.35, 2.2, 0.35, 2.2, 1.1, -2.8, 0x111827, null, false);
+  addBox(0.8, 0.8, 0.12, 2.2, 2.3, -2.8, 0xfef08a, null, false);
+
+  // REALISTIC 3D HOUSE BUILDER (WALLS, SLOPED ROOF, DOOR, WINDOWS)
+  function buildCityHouse(x, z, w, h, d, wallCol, roofCol, signText) {
+    addBox(w, h, d, x, h/2, z, wallCol, null, true);
+    addBox(w + 1.2, 1.4, d + 1.2, x, h + 0.7, z, roofCol, null, false);
+    addBox(2.2, 3.4, 0.3, x, 1.7, z - d/2 - 0.1, 0x451a03, null, false); // Front Door
+    addBox(2.0, 1.6, 0.3, x - w/3.2, h/2 + 0.5, z - d/2 - 0.1, 0xbae6fd, null, false); // Left Window
+    addBox(2.0, 1.6, 0.3, x + w/3.2, h/2 + 0.5, z - d/2 - 0.1, 0xbae6fd, null, false); // Right Window
+    const lb = makeLabel(signText, roofCol); lb.position.set(x, h + 2.5, z); scene.add(lb);
+  }
+
+  function makeLabel(text, col) {
+    const c = document.createElement('canvas'); c.width = 340; c.height = 64;
+    const x = c.getContext('2d');
+    x.fillStyle = col || 'rgba(15,23,42,0.88)'; x.fillRect(10, 10, 320, 44);
+    x.fillStyle = '#ffffff'; x.font = 'bold 22px sans-serif'; x.textAlign = 'center';
+    x.fillText(text, 170, 40);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) }));
+    sp.scale.set(3.5, 0.7, 1); return sp;
+  }
+
+  // CITY ROAD & DETAILED HOUSES
+  const roadTex = makeTex('road'); roadTex.repeat.set(22, 1);
+  addBox(220, 0.12, 11, 0, 0.04, 18, null, roadTex, false);
+  buildCityHouse(-32, 30, 13, 7.5, 10, 0xfef3c7, "#b45309", "Mom & Dad's House");
+  buildCityHouse(-14, 30, 13, 8.0, 10, 0xfce7f3, "#be185d", "Riya's House & Cafe");
+  buildCityHouse(6, 31, 16, 12.0, 12, 0xe0e7ff, "#3730a3", "Kedar's Studio Mansion");
+  buildCityHouse(26, 30, 14, 8.5, 10, 0xe0f2fe, "#0369a1", "Vikram Power & Auto");
+
+  function createChar(name, shirt, pant, hair) {
+    const g = new THREE.Group();
+    const legL = addBox(0.32, 1.1, 0.32, -0.22, 0.55, 0, pant);
+    const legR = addBox(0.32, 1.1, 0.32, 0.22, 0.55, 0, pant);
+    const torso = addBox(0.92, 1.2, 0.48, 0, 1.7, 0, shirt);
+    const head = addBox(0.68, 0.68, 0.68, 0, 2.68, 0, 0xf1c27d);
+    const hairM = addBox(0.72, 0.24, 0.72, 0, 3.04, 0, hair);
+    const eyeL = addBox(0.11, 0.11, 0.08, -0.16, 2.75, 0.33, 0x0f172a);
+    const eyeR = addBox(0.11, 0.11, 0.08, 0.16, 2.75, 0.33, 0x0f172a);
+    const mouth = addBox(0.24, 0.07, 0.08, 0, 2.52, 0.33, 0x991b1b);
+    const armL = addBox(0.26, 1.0, 0.26, -0.64, 1.7, 0, shirt);
+    const armR = addBox(0.26, 1.0, 0.26, 0.64, 1.7, 0, shirt);
+    g.add(legL, legR, torso, head, hairM, eyeL, eyeR, mouth, armL, armR);
+    if (name) { const lb = makeLabel(name); lb.position.y = 3.7; g.add(lb); }
+    g.userData = { legL, legR, armL, armR, mouth };
+    scene.add(g); return g;
+  }
+
+  const player = createChar(null, 0x2563eb, 0x1e293b, 0x111111);
+  const npcAnuj = createChar('Anuj', 0x10b981, 0x0f172a, 0x1f2937); npcAnuj.position.set(4.5, 0.1, -2);
+  const npcDad = createChar('Dad', 0x94a3b8, 0x334155, 0xe2e8f0); npcDad.position.set(-34, 0.1, 23);
+  const npcMom = createChar('Mom', 0xa855f7, 0x311042, 0x1f2937); npcMom.position.set(-30, 0.1, 23);
+  const npcRiya = createChar('Riya', 0xf43f5e, 0x1e1b4b, 0x451a03); npcRiya.position.set(-14, 0.1, 23);
+  const npcKedar = createChar('Kedar (Recording...)', 0xf59e0b, 0x000000, 0x7c2d12); npcKedar.position.set(6, 0.1, 23);
+  addBox(0.35, 2.0, 0.35, 6, 1.0, 21.2, 0x111827, null, false); // Kedar's Outdoor Camera Tripod
+  const npcVikram = createChar('Vikram', 0x0284c7, 0x1e293b, 0x111111); npcVikram.position.set(26, 0.1, 23);
+
+  const walkers = [
+    { mesh: createChar('Citizen', 0x8b5cf6, 0x1e293b, 0x111111), x: -20, z: 11.5, dir: 1 },
+    { mesh: createChar('Fan', 0xec4899, 0x0f172a, 0x451a03), x: 20, z: 24.5, dir: -1 }
+  ];
+  walkers.forEach(w => w.mesh.position.set(w.x, 0.1, w.z));
+
+  function buildRealisticCar(colorHex) {
+    const car = new THREE.Group();
+    const chassis = addBox(2.2, 0.65, 4.4, 0, 0.65, 0, colorHex);
+    const cabin = addBox(1.85, 0.65, 2.2, 0, 1.25, -0.2, 0x0f172a);
+    const glass = addBox(1.9, 0.45, 2.26, 0, 1.28, -0.2, 0x38bdf8);
+    const spoiler = addBox(2.1, 0.12, 0.4, 0, 1.15, -2.0, 0x111827);
+    const hl1 = addBox(0.35, 0.2, 0.1, -0.7, 0.7, 2.21, 0xfef08a);
+    const hl2 = addBox(0.35, 0.2, 0.1, 0.7, 0.7, 2.21, 0xfef08a);
+    car.add(chassis, cabin, glass, spoiler, hl1, hl2);
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 16);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+    [[-1.12, 0.42, 1.35], [1.12, 0.42, 1.35], [-1.12, 0.42, -1.35], [1.12, 0.42, -1.35]].forEach(p => {
+      const w = new THREE.Mesh(wheelGeo, wheelMat); w.rotation.z = Math.PI / 2; w.position.set(p[0], p[1], p[2]); car.add(w);
+    });
+    scene.add(car); return { group: car, body: chassis };
+  }
+
+  const trafficCars = [
+    { obj: buildRealisticCar(0xf59e0b), x: -60, z: 15.5, spd: 0.28 },
+    { obj: buildRealisticCar(0x10b981), x: 60, z: 20.5, spd: -0.32 }
+  ];
+  trafficCars.forEach(c => { c.obj.group.position.set(c.x, 0, c.z); c.obj.group.rotation.y = c.spd > 0 ? Math.PI/2 : -Math.PI/2; });
+  const playerRide = buildRealisticCar(0xef4444); playerRide.group.position.set(10, 0, 11); playerRide.group.visible = false;
+
+    const stories = {
+    1: [
+      { s: "Dad (Phone Call)", m: "😠 Strict", c: npcDad, t: "Beta, hum apne ghar se bol rahe hain! Sirf ₹1500 bache hain. 100 Subs aur ₹500 ka bill bharo!" },
+      { s: "Anuj", m: "😎 Chill", c: npcAnuj, t: "Tension mat le bro! Tripod camera ke paas ja, video record kar, aur PC pe edit karke upload kar!" }
+    ],
+    2: [
+      { s: "Anuj", m: "🤩 Excited", c: npcAnuj, t: "100 Subs paar ho gaye! Bahar road pe Mom-Dad aur Riya ke ghar jaakar unse mil!" },
+      { s: "Mom", m: "💖 Loving", c: npcMom, t: "Mera beta bada YouTuber ban raha hai! Khane peene ka dhyan rakhna aur 1,000 Subs hit karna!" }
+    ],
+    3: [
+      { s: "Kedar (Rival)", m: "😈 Arrogant", c: npcKedar, t: "Mere Studio Mansion ke saamne tera kamra kuch bhi nahi! 50,000 Subs hain mere!" },
+      { s: "Riya", m: "💖 Supportive", c: npcRiya, t: "Kedar ko harane ke liye OBS Live Stream aur Comments pe reply karo, main tumhare saath hoon!" }
+    ]
+  };
+  let activeScript = [], scriptIdx = 0, speakingChar = null;
+
+  function speakText(txt, speaker) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt); u.lang = 'hi-IN'; u.rate = 1.02;
+    u.pitch = (speaker.includes('Riya') || speaker.includes('Mom')) ? 1.35 : (speaker.includes('Dad') ? 0.85 : 1.0);
+    window.speechSynthesis.speak(u);
+  }
+  function playCustomDialogue(speaker, mood, charObj, text) {
+    activeScript = [{ s: speaker, m: mood, c: charObj, t: text }]; scriptIdx = 0;
+    document.getElementById('cutsceneChapter').innerText = "CONVERSATION";
+    document.getElementById('cutsceneBox').style.display = 'flex'; showLine();
+  }
+  function playChapter(ch) {
+    activeScript = stories[ch] || stories[1]; scriptIdx = 0;
+    document.getElementById('cutsceneChapter').innerText = "CHAPTER " + ch + " — STORY CUTSCENE";
+    document.getElementById('cutsceneBox').style.display = 'flex'; showLine();
+  }
+  function showLine() {
+    const line = activeScript[scriptIdx];
+    document.getElementById('speakerName').innerText = line.s; document.getElementById('speakerMood').innerText = line.m;
+    document.getElementById('dialogueText').innerText = line.t; speakingChar = line.c;
+    speakText(line.t, line.s);
+  }
+  function nextDialogueLine() {
+    scriptIdx++;
+    if (scriptIdx < activeScript.length) showLine();
+    else { document.getElementById('cutsceneBox').style.display = 'none'; speakingChar = null; if ('speechSynthesis' in window) window.speechSynthesis.cancel(); }
+  }
+  function replayCutscene() { playChapter(state.chapter); }
+
+  // JOYSTICK & FIXED 360 FREE CAMERA
+  let joyX = 0, joyY = 0, dragging = false, camYaw = 0, camPitch = 0.52, lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
+  const zone = document.getElementById('joystickZone'), knob = document.getElementById('joystickKnob');
+  zone.addEventListener('touchstart', (e) => { e.stopPropagation(); dragging = true; });
+  zone.addEventListener('touchmove', (e) => {
+    e.stopPropagation(); if (!dragging) return;
+    const rect = zone.getBoundingClientRect(), t = e.touches[0];
+    let dx = t.clientX - (rect.left + rect.width / 2), dy = t.clientY - (rect.top + rect.height / 2);
+    const dist = Math.min(36, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+    joyX = (Math.cos(ang) * dist) / 36; joyY = (Math.sin(ang) * dist) / 36;
+    knob.style.transform = 'translate(' + (joyX * 34) + 'px, ' + (joyY * 34) + 'px)';
+  });
+  zone.addEventListener('touchend', (e) => { e.stopPropagation(); dragging = false; joyX = 0; joyY = 0; knob.style.transform = 'translate(0,0)'; });
+
+  canvas.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0];
+    if (lookTouchId === null) { lookTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; }
+  });
+  canvas.addEventListener('touchmove', (e) => {
+    for (let t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        camYaw -= (t.clientX - lastTouchX) * 0.008;
+        camPitch = Math.max(0.18, Math.min(1.15, camPitch + (t.clientY - lastTouchY) * 0.006));
+        lastTouchX = t.clientX; lastTouchY = t.clientY;
+      }
+    }
+  });
+  canvas.addEventListener('touchend', (e) => {
+    for (let t of e.changedTouches) { if (t.identifier === lookTouchId) lookTouchId = null; }
+  });
+
+  function showToast(msg) { const t = document.getElementById('toast'); t.innerText = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2200); }
+  function canMoveTo(nx, nz) {
+    for (let b of colliders) { if (nx > b.minX && nx < b.maxX && nz > b.minZ && nz < b.maxZ) return false; }
+    return true;
+  }
+
+  function startRecording() {
+    if (player.position.distanceTo(tripod.position) > 4.5) { showToast("⚠️ Pehle Tripod Camera ke paas jao!"); return; }
+    if (state.energy < 20) { showToast("😴 Energy kam hai! Sleep/Eat dabao."); return; }
+    state.energy -= 20; state.hunger -= 15;
+    state.rawVideos.push({ title: state.trending + " #" + (state.uploadedVideos.length + 1) });
+    showToast("🎥 Recorded! Open PC > Editor Pro se upload karo."); updateHUD();
+  }
+
+  function sleepAndEat() {
+    if (state.money < 150) { showToast("❌ ₹150 chahiye!"); return; }
+    state.money -= 150; state.energy = 100; state.hunger = 100; state.day++;
+    const topics = ['Tech Gadgets', 'Gaming Vlog', 'Car Review', 'Daily Vlog'];
+    state.trending = topics[state.day % topics.length];
+    showToast("🛌 Day " + state.day + " shuru!"); updateHUD();
+  }
+
+  function toggleDriveVehicle() {
+    if (state.vehicle === 'none') { showToast("🛒 Pehle PC Power Shop se Car kharido!"); return; }
+    state.inVehicle = !state.inVehicle; player.visible = !state.inVehicle;
+    if (state.inVehicle) playerRide.group.position.copy(player.position);
+    else player.position.copy(playerRide.group.position).add(new THREE.Vector3(2.5, 0, 0));
+    showToast(state.inVehicle ? "🏎️ Driving Mode ON!" : "🚶 Walking Mode");
+  }
+
+  function toggleCameraView() {
+    state.firstPerson = !state.firstPerson;
+    document.getElementById('camBtn').innerText = state.firstPerson ? "👁️ 1st Person" : "🎥 3rd Person";
+  }
+
+  function openPC() { document.getElementById('pcModal').style.display = 'flex'; openAppWin('studio'); }
+  function closeModals() { document.getElementById('pcModal').style.display = 'none'; document.getElementById('relModal').style.display = 'none'; }
+
+  function openAppWin(app) {
+    const title = document.getElementById('winTitle'), body = document.getElementById('winBody');
+    if (app === 'studio') {
+      title.innerText = "📊 YouTube Studio";
+      let html = '<div class="card-item"><span>🔴 Subscribers: <b>' + state.subs + '</b></span><span>👁️ Views: <b>' + state.views + '</b></span></div>';
+      state.uploadedVideos.forEach(v => { html += '<div class="card-item"><span>🎬 ' + v.title + '</span><span>👁️ ' + v.views + ' | +₹' + v.earn + '</span></div>'; });
+      body.innerHTML = html;
+    } else if (app === 'comments') {
+      title.innerText = "💬 Video Comments & Fan Replies";
+      let html = '';
+      state.comments.forEach((c, i) => {
+        const btn = c.replied ? '<span style="color:#10b981;font-weight:700;">❤️ Replied (+10 Subs)</span>' : '<button class="act-btn btn-blue" style="padding:5px 10px;" onclick="replyComment(' + i + ')">💬 Reply & ❤️ Heart</button>';
+        html += '<div class="comment-card"><div style="font-weight:800;color:#38bdf8;">@' + c.user + '</div><div style="margin:4px 0 6px;">' + c.text + '</div>' + btn + '</div>';
+      });
+      body.innerHTML = html;
+    } else if (app === 'editor') {
+      title.innerText = "🎬 Video Editor Pro (" + state.rawVideos.length + " Clips)";
+      let html = '';
+      state.rawVideos.forEach((v, i) => { html += '<div class="card-item"><span>🎞️ ' + v.title + '</span><button class="act-btn btn-green" onclick="publishVideo(' + i + ')">✂️ Render & Upload</button></div>'; });
+      body.innerHTML = html || 'Pehle Tripod Camera ke paas jaake video Record karo!';
+    } else if (app === 'live') {
+      title.innerText = "🔴 OBS Live Stream Studio";
+      body.innerHTML = '<div class="card-item"><span>🎙️ Live Q&A Stream (Cost: 25% Energy)</span><button class="act-btn btn-red" onclick="runLiveStream()">📡 Go Live</button></div>' +
+        '<div class="chat-box" id="liveChatBox"><div>🤖 OBS Ready: Stream shuru karne ke liye Go Live dabao...</div></div>';
+    } else if (app === 'shop') {
+      title.innerText = "⚡ Vikram Power & Auto Shop";
+      body.innerHTML =
+        '<div class="card-item"><span>⚡ Studio Power Supply (Lvl ' + (state.powerLvl + 1) + ')</span><button class="act-btn btn-green" onclick="buyItem(\'power\', 600)">₹600</button></div>' +
+        '<div class="card-item"><span>📷 4K DSLR Camera (Lvl ' + (state.cameraLvl + 1) + ')</span><button class="act-btn btn-blue" onclick="buyItem(\'cam\', 800)">₹800</button></div>' +
+        '<div class="card-item"><span>💻 RGB Editing PC (Lvl ' + (state.pcLvl + 1) + ')</span><button class="act-btn btn-blue" onclick="buyItem(\'pc\', 1200)">₹1200</button></div>' +
+        '<div class="card-item"><span>🚙 Blue Drift Coupe</span><button class="act-btn btn-amber" onclick="buyItem(\'scooty\', 2500)">₹2500</button></div>' +
+        '<div class="card-item"><span>🏎️ Red Ferrari GT</span><button class="act-btn btn-red" onclick="buyItem(\'car\', 6000)">₹6000</button></div>';
+    } else if (app === 'bank') {
+   title.innerText = "🏦 Bank, Bills & Brand Deals";
+      const btn = state.billPaid ? '<span style="color:#10b981;">✅ Paid!</span>' : '<button class="act-btn btn-green" onclick="payBill()">Pay ₹' + state.billDue + '</button>';
+      body.innerHTML = '<div class="card-item"><span>🌐 Fiber Internet & Electricity Bill</span>' + btn + '</div>' +
+        '<div class="card-item"><span>🤝 Gaming App Sponsor (Req: 500 Subs)</span><button class="act-btn btn-amber" onclick="claimSponsor()">Claim ₹1000</button></div>';
+    }
+  }
+
+    function replyComment(idx) {
+    state.comments[idx].replied = true;
+    state.subs += 10; state.views += 50;
+    showToast("💬 Comment Replied! +10 Loyal Subs!");
+    checkMilestones(); updateHUD(); openAppWin('comments');
+  }
+
+  function runLiveStream() {
+    if (state.energy < 25) { showToast("😴 Energy kam hai!"); return; }
+    state.energy -= 25;
+    const superChat = Math.floor((300 + state.subs * 0.9) * (1 + state.powerLvl * 0.2));
+    const newSubs = Math.floor(20 + Math.random() * 35);
+    state.money += superChat; state.subs += newSubs;
+    const chat = document.getElementById('liveChatBox');
+    if (chat) chat.innerHTML = '<div style="color:#38bdf8;">💬 Anuj: Bhai OP stream chal rahi hai!</div><div style="color:#fbbf24;">💰 Fan donated ₹' + superChat + ' SuperChat!</div><div style="color:#10b981;">🔴 +' + newSubs + ' New Subscribers joined!</div>';
+    checkMilestones(); updateHUD();
+  }
+
+  function claimSponsor() {
+    if (state.subs < 500) { showToast("⚠️ 500 Subs chahiye!"); return; }
+    state.money += 1000; showToast("🤝 Sponsor Deal: +₹1000!"); updateHUD();
+  }
+
+  function publishVideo(idx) {
+    const vid = state.rawVideos.splice(idx, 1)[0];
+    const mult = (1 + state.cameraLvl * 0.4 + state.pcLvl * 0.4 + state.powerLvl * 0.3) * (state.relations.riya >= 50 ? 1.5 : 1);
+    const gainedViews = Math.floor((100 + Math.random() * 140) * mult);
+    const gainedSubs = Math.floor(gainedViews / 3.2);
+    const earn = Math.floor(gainedViews * 2.5);
+    state.views += gainedViews; state.subs += gainedSubs; state.money += earn;
+    state.uploadedVideos.unshift({ title: vid.title, views: gainedViews, earn });
+    const fanNames = ["Aarav_YT", "Neha_Gaming", "Rohan_Tech", "Kedar_Hater", "Priya_Vlogs"];
+    const fanMsgs = ["Bhai next level editing! 🔥", "Kedar se bahut better content hai tera!", "Shoutout de do bhai ❤️", "Camera quality mast lag rahi hai!"];
+    state.comments.unshift({ user: fanNames[state.uploadedVideos.length % fanNames.length], text: fanMsgs[state.uploadedVideos.length % fanMsgs.length], replied: false });
+    showToast('🚀 +' + gainedSubs + ' Subs & New Comment!'); checkMilestones(); updateHUD(); openAppWin('studio');
+  }
+
+  function buyItem(type, cost) {
+    if (state.money < cost) { showToast("❌ Paise kam hain!"); return; }
+    state.money -= cost;
+    if (type === 'cam') state.cameraLvl++; if (type === 'pc') state.pcLvl++; if (type === 'power') state.powerLvl++;
+    if (type === 'scooty' || type === 'car') {
+      state.vehicle = type; playerRide.group.visible = true; playerRide.body.material.color.setHex(type === 'car' ? 0xef4444 : 0x3b82f6);
+      showToast("🎉 Realistic Car ghar ke bahar khadi hai! Ride dabao!");
+    } else showToast("✅ Upgrade Installed!");
+    updateHUD(); openAppWin('shop');
+  }
+
+  function payBill() {
+    if (state.money < state.billDue) { showToast("❌ ₹" + state.billDue + " chahiye!"); return; }
+    state.money -= state.billDue; state.billPaid = true; state.relations.dad += 30;
+    showToast("✅ Bill Paid! Dad khush ho gaye!"); checkMilestones(); updateHUD(); openAppWin('bank');
+  }
+    let nearbyNPC = null;
+  function openRelations() {
+    document.getElementById('relModal').style.display = 'flex';
+    document.getElementById('relContent').innerHTML =
+      '<div class="card-item"><span>👨 Dad (Parents House)</span><span>❤️ ' + state.relations.dad + '%</span></div>' +
+      '<div class="card-item"><span>👩 Mom (Parents House)</span><span>❤️ ' + state.relations.mom + '%</span></div>' +
+      '<div class="card-item"><span>🧑 Anuj (Best Friend)</span><span>❤️ ' + state.relations.anuj + '%</span></div>' +
+      '<div class="card-item"><span>💖 Riya (Cafe & House — 50% pe 1.5x Views!)</span><span>❤️ ' + state.relations.riya + '%</span></div>' +
+      '<div class="card-item"><span>😈 Kedar (Studio Mansion — 50,000 Subs)</span><span>🔥 ' + state.relations.kedar + '%</span></div>' +
+      '<div class="card-item"><span>🛠️ Vikram (Power & Auto Shop)</span><span>🤝 ' + state.relations.vikram + '%</span></div>';
+  }
+
+  function triggerContextAction() {
+    if (!nearbyNPC) return;
+    if (nearbyNPC === 'Riya') {
+      if (state.money >= 200) {
+        state.money -= 200; state.relations.riya = Math.min(100, state.relations.riya + 20);
+        playCustomDialogue("Riya", "💖 Happy", npcRiya, "Coffee ke liye thanks! Main tumhare channel ke liye best thumbnails banaungi!");
+      } else playCustomDialogue("Riya", "🙂 Friendly", npcRiya, "Aao mere cafe mein coffee peete hain, sirf ₹200 lagenge!");
+    } else if (nearbyNPC === 'Anuj') {
+      playCustomDialogue("Anuj", "😎 Chill", npcAnuj, "Bro aaj " + state.trending + " trending pe hai! Jaldi se video record karke upload kar!");
+    } else if (nearbyNPC === 'Dad') {
+      playCustomDialogue("Dad", state.billPaid ? "🙂 Proud" : "😠 Strict", npcDad, state.billPaid ? "Shabash beta, tumne bill bhar diya! Ab Kedar ko hara ke dikhao!" : "Beta pehle ₹500 ka Internet bill bharo, tab mujhe bharosa hoga!");
+    } else if (nearbyNPC === 'Mom') {
+      state.energy = Math.min(100, state.energy + 30);
+      playCustomDialogue("Mom", "🥰 Caring", npcMom, "Ghar aaye ho toh kuch kha lo beta! Maine tumhari energy badha di hai!");
+    } else if (nearbyNPC === 'Kedar (Recording...)') {
+      playCustomDialogue("Kedar (Rival)", "😈 Arrogant", npcKedar, "Dekh rahe ho mera camera setup aur Studio Mansion? Mere 50,000 Subs hain!");
+    } else if (nearbyNPC === 'Vikram') {
+      playCustomDialogue("Vikram", "🛠️ Helpful", npcVikram, "Mere Power Shop se Studio Power aur 4K Camera lo, tumhari stream double viral hogi!");
+    }
+    updateHUD();
+  }
+
+  function checkMilestones() {
+    if (state.chapter === 1 && state.subs >= 100 && state.billPaid) { state.chapter = 2; playChapter(2); }
+    else if (state.chapter === 2 && state.subs >= 1000) { state.chapter = 3; playChapter(3); }
+  }
+
+  function updateHUD() {
+    document.getElementById('uiMoney').innerText = state.money; document.getElementById('uiSubs').innerText = state.subs;
+    document.getElementById('uiEnergy').innerText = state.energy; document.getElementById('uiHunger').innerText = state.hunger;
+    document.getElementById('uiDay').innerText = state.day;
+    let g = "🎯 Goal: 100 Subs poore karo aur PC > Bank mein ₹500 bharo!";
+    if (state.chapter === 2) g = "🎯 Goal: Bahar Mom-Dad & Riya ke ghar jao aur 1,000 Subs hit karo!";
+    if (state.chapter === 3) g = "🎯 Goal: Ferrari GT kharido aur Kedar (50,000 Subs) ko harao!";
+    document.getElementById('uiGoal').innerText = g;
+  }
+
+  let clock = 0;
+  function animate() {
+    requestAnimationFrame(animate); clock += 0.14;
+    const activeObj = state.inVehicle ? playerRide.group : player;
+    const speed = state.inVehicle ? (state.vehicle === 'car' ? 0.36 : 0.26) : 0.15;
+
+    if (Math.abs(joyX) > 0.05 || Math.abs(joyY) > 0.05) {
+      const forwardX = Math.sin(camYaw), forwardZ = Math.cos(camYaw);
+      const rightX = -Math.cos(camYaw), rightZ = Math.sin(camYaw);
+      const moveX = (forwardX * (-joyY) + rightX * joyX);
+      const moveZ = (forwardZ * (-joyY) + rightZ * joyX);
+      const len = Math.hypot(moveX, moveZ) || 1;
+      const nx = activeObj.position.x + (moveX / len) * speed;
+      const nz = activeObj.position.z + (moveZ / len) * speed;
+      if (canMoveTo(nx, activeObj.position.z)) activeObj.position.x = nx;
+      if (canMoveTo(activeObj.position.x, nz)) activeObj.position.z = nz;
+      activeObj.rotation.y = Math.atan2(moveX, moveZ);
+      if (!state.inVehicle) {
+        player.userData.legL.rotation.x = Math.sin(clock) * 0.6; player.userData.legR.rotation.x = -Math.sin(clock) * 0.6;
+        player.userData.armL.rotation.x = -Math.sin(clock) * 0.5; player.userData.armR.rotation.x = Math.sin(clock) * 0.5;
+      }
+    } else if (!state.inVehicle) { player.userData.legL.rotation.x = 0; player.userData.legR.rotation.x = 0; }
+
+    npcKedar.userData.armR.rotation.x = -1.2 + Math.sin(clock * 1.5) * 0.25;
+
+    const insideHome = (Math.abs(activeObj.position.x) < 8.3 && Math.abs(activeObj.position.z) < 8.3);
+    homeRoof.visible = !insideHome;
+    document.getElementById('uiLoc').innerText = insideHome ? "📍 Home Studio (Swipe screen to look)" : "📍 Open World City (Swipe to look)";
+
+    trafficCars.forEach(c => {
+      c.obj.group.position.x += c.spd;
+      if (c.obj.group.position.x > 95) c.obj.group.position.x = -95;
+      if (c.obj.group.position.x < -95) c.obj.group.position.x = 95;
+    });
+    walkers.forEach(w => {
+      w.mesh.position.x += 0.05 * w.dir;
+      w.mesh.rotation.y = w.dir > 0 ? Math.PI/2 : -Math.PI/2;
+      w.mesh.userData.legL.rotation.x = Math.sin(clock) * 0.5; w.mesh.userData.legR.rotation.x = -Math.sin(clock) * 0.5;
+      if (w.mesh.position.x > 35) w.dir = -1; if (w.mesh.position.x < -35) w.dir = 1;
+    });
+
+    if (speakingChar && speakingChar.userData.mouth) {
+      speakingChar.userData.mouth.scale.y = 1 + Math.abs(Math.sin(clock * 2.5)) * 2.2;
+    }
+
+    const npcs = [
+      { n: 'Dad', p: npcDad.position }, { n: 'Mom', p: npcMom.position }, { n: 'Anuj', p: npcAnuj.position },
+      { n: 'Riya', p: npcRiya.position }, { n: 'Kedar (Recording...)', p: npcKedar.position }, { n: 'Vikram', p: npcVikram.position }
+    ];
+    nearbyNPC = null;
+    for (let item of npcs) { if (activeObj.position.distanceTo(item.p) < 3.8) { nearbyNPC = item.n; break; } }
+    const iBtn = document.getElementById('interactBtn');
+    if (nearbyNPC) { iBtn.style.display = 'block'; iBtn.innerText = "✋ Talk to " + nearbyNPC; } else iBtn.style.display = 'none';
+
+    if (state.firstPerson && !state.inVehicle) {
+      camera.position.set(player.position.x, player.position.y + 2.7, player.position.z);
+      camera.lookAt(player.position.x + Math.sin(camYaw) * 5, player.position.y + 2.5, player.position.z + Math.cos(camYaw) * 5);
+    } else {
+      const dist = 11.5;
+      const cx = activeObj.position.x - Math.sin(camYaw) * dist * Math.cos(camPitch);
+      const cy = activeObj.position.y + 2.5 + Math.sin(camPitch) * dist;
+      const cz = activeObj.position.z - Math.cos(camYaw) * dist * Math.cos(camPitch);
+      camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.15);
+      camera.lookAt(activeObj.position.x, activeObj.position.y + 1.6, activeObj.position.z);
+    }
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+  updateHUD(); playChapter(1); animate();
+</script>
+</body>
+</html>
