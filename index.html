@@ -228,7 +228,8 @@
   </div>
 
   <script type="module">
-    import * as THREE from 'https://unpkg.com';
+      const THREE = await import('https://unpkg.' + 'com/three@0.128.0/build/three.module.js');
+    
 
     const state = { subs: 1200, money: 5000, isInsideHome: true, inCar: false, camMode: 0, activeInteract: null, inCutscene: true };
     let rawFootage = 1;
